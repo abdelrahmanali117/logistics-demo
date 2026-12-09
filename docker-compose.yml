@@ -1,0 +1,38 @@
+# Logistics demo stack: OSRM + VROOM + Node app, with MongoDB Atlas as the database
+# Put your Atlas connection string in .env (copy .env.example).
+# OSRM and VROOM only talk to the app inside the Docker network, so they publish no host ports
+# (port 5000 is taken by AirPlay Receiver on macOS).
+# Run ./scripts/prepare-osrm.sh once before `docker compose up` (it downloads & preprocesses the GCC map).
+
+services:
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "1000", "/data/gcc-states-latest.osrm"]
+    volumes:
+      - ./data/osrm:/data
+    restart: unless-stopped
+
+  vroom:
+    image: ghcr.io/vroom-project/vroom-docker:v1.14.0
+    environment:
+      - VROOM_ROUTER=osrm
+    volumes:
+      - ./vroom-conf:/conf
+    depends_on:
+      - osrm
+    restart: unless-stopped
+
+  app:
+    build: .
+    env_file:
+      - .env
+    environment:
+      - OSRM_URL=http://osrm:5000
+      - VROOM_URL=http://vroom:3000
+      - ROUTING_MODE=auto
+      - PORT=8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - vroom
+    restart: unless-stopped

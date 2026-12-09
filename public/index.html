@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fleet planner: pick shipments, get a vehicle and a route</title>
+  <meta name="description" content="Select shipments, get the best-fitting vehicle and an optimised route, stored and queried in MongoDB.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/vendor/maplibre/maplibre-gl.css">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip" href="#queue-panel">Skip to shipments</a>
+
+  <header class="topbar">
+    <a class="wordmark" href="/" aria-label="Fleet planner, home">Fleet planner</a>
+    <dl class="status" aria-live="polite">
+      <div><dt>Database</dt><dd id="st-db">Checking</dd></div>
+      <div><dt>Routing</dt><dd id="st-routing">Checking</dd></div>
+      <div><dt>Updates</dt><dd id="st-live">Connecting</dd></div>
+    </dl>
+    <button type="button" class="btn btn--quiet btn--sm" id="reset">Reset demo data</button>
+  </header>
+
+  <main class="shell">
+    <aside class="side" aria-label="Planner">
+      <div class="tabs" role="tablist" aria-label="Views">
+        <button type="button" role="tab" id="tab-queue" aria-controls="queue-panel" aria-selected="true">Shipments <span class="count" id="c-queue"></span></button>
+        <button type="button" role="tab" id="tab-routes" aria-controls="routes-panel" aria-selected="false" tabindex="-1">Routes <span class="count" id="c-routes"></span></button>
+        <button type="button" role="tab" id="tab-fleet" aria-controls="fleet-panel" aria-selected="false" tabindex="-1">Fleet <span class="count" id="c-fleet"></span></button>
+      </div>
+
+      <!-- Shipments queue -->
+      <section class="panel" id="queue-panel" role="tabpanel" aria-labelledby="tab-queue" tabindex="0">
+        <div class="panel__head">
+          <h1>Pending shipments</h1>
+          <label class="field field--inline">
+            <span>From</span>
+            <select id="hub-filter" name="hub" autocomplete="off"><option value="">All collection points</option></select>
+          </label>
+        </div>
+        <div class="table-wrap" id="queue-region" aria-busy="true">
+          <noscript><p class="note">This planner needs JavaScript to load shipments.</p></noscript>
+        </div>
+        <div class="selbar" id="selbar">
+          <dl class="totals">
+            <div><dt>Selected</dt><dd id="t-count">0</dd></div>
+            <div><dt>Weight</dt><dd><span id="t-weight">0</span> kg</dd></div>
+            <div><dt>Volume</dt><dd><span id="t-volume">0</span> m³</dd></div>
+          </dl>
+          <div class="selbar__actions">
+            <button type="button" class="btn btn--quiet" id="clear-sel" disabled>Clear</button>
+            <button type="button" class="btn btn--primary" id="suggest" disabled>Suggest vehicle</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active routes -->
+      <section class="panel" id="routes-panel" role="tabpanel" aria-labelledby="tab-routes" tabindex="0" hidden>
+        <div class="panel__head">
+          <h2>Active routes</h2>
+          <button type="button" class="btn btn--quiet btn--sm" id="near-toggle" aria-pressed="false">Find routes near a point</button>
+        </div>
+        <div id="near-region" class="near" hidden></div>
+        <div id="routes-region"></div>
+      </section>
+
+      <!-- Fleet -->
+      <section class="panel" id="fleet-panel" role="tabpanel" aria-labelledby="tab-fleet" tabindex="0" hidden>
+        <div class="panel__head"><h2>Fleet</h2></div>
+        <div class="table-wrap" id="fleet-region"></div>
+      </section>
+    </aside>
+
+    <section class="mapwrap" aria-label="Map">
+      <div id="map" role="application" aria-label="Map of collection points, vehicles and routes"></div>
+      <p class="map-note" id="map-note" hidden>Map tiles could not load. Points and routes are still drawn.</p>
+      <ul class="legend" aria-label="Map legend">
+        <li><span class="key key--hub"></span>Collection point</li>
+        <li><span class="key key--vehicle"></span>Available vehicle</li>
+        <li><span class="key key--busy"></span>Vehicle on a route</li>
+        <li><span class="key key--drop"></span>Drop-off</li>
+      </ul>
+
+      <!-- Suggestion: the route sheet -->
+      <article class="sheet" id="sheet" aria-labelledby="sheet-title" hidden>
+        <header class="sheet__head">
+          <h2 id="sheet-title">Suggested trip</h2>
+          <button type="button" class="iconbtn" id="sheet-close" aria-label="Close suggestion">Close</button>
+        </header>
+        <div id="sheet-body" aria-live="polite"></div>
+      </article>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
