@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Driver app: my trip</title>
+  <meta name="description" content="The driver's view of a trip: stops, the manifest and proof of delivery.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/trip.css">
+</head>
+<body>
+  <header class="bar">
+    <a class="wordmark" href="/trip.html">Driver app</a>
+    <span class="bar__db" id="db">Checking</span>
+  </header>
+  <main class="wrap" id="main" aria-live="polite">
+    <noscript><p>The driver app needs JavaScript.</p></noscript>
+  </main>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/trip.js"></script>
+</body>
+</html>

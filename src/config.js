@@ -7,6 +7,8 @@ export const config = {
   routingMode: process.env.ROUTING_MODE || 'auto',
   port: Number(process.env.PORT || 8080),
   // How many fitting vehicles to evaluate with the optimizer when one vehicle can carry everything
-  candidatesToEvaluate: 4
+  candidatesToEvaluate: 4,
+  // Same number of database connections for both apps, so neither gets more parallelism
+  poolSize: Number(process.env.DB_POOL_SIZE || 32)
 };
 

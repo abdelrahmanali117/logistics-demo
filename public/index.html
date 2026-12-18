@@ -21,6 +21,7 @@
       <div><dt>Routing</dt><dd id="st-routing">Checking</dd></div>
       <div><dt>Updates</dt><dd id="st-live">Connecting</dd></div>
     </dl>
+    <a class="toplink" href="/bench.html">Latency benchmark</a>
     <button type="button" class="btn btn--quiet btn--sm" id="reset">Reset demo data</button>
   </header>
 
@@ -30,6 +31,8 @@
         <button type="button" role="tab" id="tab-queue" aria-controls="queue-panel" aria-selected="true">Shipments <span class="count" id="c-queue"></span></button>
         <button type="button" role="tab" id="tab-routes" aria-controls="routes-panel" aria-selected="false" tabindex="-1">Routes <span class="count" id="c-routes"></span></button>
         <button type="button" role="tab" id="tab-fleet" aria-controls="fleet-panel" aria-selected="false" tabindex="-1">Fleet <span class="count" id="c-fleet"></span></button>
+        <button type="button" role="tab" id="tab-drivers" aria-controls="drivers-panel" aria-selected="false" tabindex="-1">Drivers <span class="count" id="c-drivers"></span></button>
+        <button type="button" role="tab" id="tab-incidents" aria-controls="incidents-panel" aria-selected="false" tabindex="-1">Incidents</button>
       </div>
 
       <!-- Shipments queue -->
@@ -40,6 +43,11 @@
             <span>From</span>
             <select id="hub-filter" name="hub" autocomplete="off"><option value="">All collection points</option></select>
           </label>
+        </div>
+        <div class="search" role="search">
+          <label class="sr-only" for="ship-search">Search shipments</label>
+          <input type="search" id="ship-search" name="q" autocomplete="off" spellcheck="false" dir="auto" placeholder="Search customers, goods, areas, in English or عربي">
+          <div class="facets" id="facets" aria-live="polite" hidden></div>
         </div>
         <div class="table-wrap" id="queue-region" aria-busy="true">
           <noscript><p class="note">This planner needs JavaScript to load shipments.</p></noscript>
@@ -65,6 +73,45 @@
         </div>
         <div id="near-region" class="near" hidden></div>
         <div id="routes-region"></div>
+      </section>
+
+      <!-- Incidents: similar past problems -->
+      <section class="panel" id="incidents-panel" role="tabpanel" aria-labelledby="tab-incidents" tabindex="0" hidden>
+        <div class="panel__head"><h2>Have we seen this before?</h2></div>
+        <form class="incident-form" id="incident-form" novalidate>
+          <label class="field" for="inc-text">Describe the problem, in English or Arabic</label>
+          <textarea id="inc-text" name="note" dir="auto" rows="3" maxlength="500" aria-describedby="inc-error"></textarea>
+          <p class="field-error" id="inc-error" hidden></p>
+          <div class="examples" aria-label="Examples">
+            <button type="button" class="chip" data-example="gate closed, security refused entry to the driver">Gate security</button>
+            <button type="button" class="chip" data-example="الأمن منع السائق من الدخول" lang="ar">الأمن منع السائق</button>
+            <button type="button" class="chip" data-example="cold chain broken, chiller too warm">Reefer too warm</button>
+            <button type="button" class="chip" data-example="customer did not pick up the phone">No answer</button>
+            <button type="button" class="chip" data-example="DXB-T 1187">A plate number</button>
+          </div>
+          <div class="incident-ctl">
+            <fieldset class="seg">
+              <legend class="sr-only">Match by</legend>
+              <input type="radio" name="mode" id="mode-hybrid" value="hybrid" checked><label for="mode-hybrid">Hybrid</label>
+              <input type="radio" name="mode" id="mode-vector" value="vector"><label for="mode-vector">Meaning</label>
+              <input type="radio" name="mode" id="mode-text" value="text"><label for="mode-text">Keywords</label>
+            </fieldset>
+            <label class="field field--inline"><span class="sr-only">Collection point</span>
+              <select id="inc-hub" name="hub"><option value="">All collection points</option></select>
+            </label>
+          </div>
+          <div class="incident-actions">
+            <button type="button" class="btn btn--quiet" id="inc-log">Log as new incident</button>
+            <button type="submit" class="btn btn--primary" id="inc-search">Find similar</button>
+          </div>
+        </form>
+        <div id="incidents-region" aria-live="polite"></div>
+      </section>
+
+      <!-- Drivers -->
+      <section class="panel" id="drivers-panel" role="tabpanel" aria-labelledby="tab-drivers" tabindex="0" hidden>
+        <div class="panel__head"><h2>Drivers</h2><a class="btn btn--quiet btn--sm" href="/trip.html">Driver app</a></div>
+        <div class="table-wrap" id="drivers-region"></div>
       </section>
 
       <!-- Fleet -->

@@ -1,0 +1,23 @@
+# Equal CPU and memory limits for both databases before benchmarking.
+#   docker compose -f docker-compose.yml -f docker-compose.bench.yml up -d
+#
+# Sized for Docker with 10 CPUs and ~15 GB (Docker Desktop > Settings > Resources):
+# 3 CPUs and 6 GB per database, leaving 4 CPUs and ~2.6 GB for the two apps (which run the
+# timed clients) and routing.
+#
+# Why 6 GB and not less: the local MongoDB image runs the database and its search engine (mongot)
+# in one container, so they share this limit, and with 1M shipments and 200,000 incident vectors
+# loaded, 5 GB is not enough and Docker kills the container. Postgres gets the same limit to keep
+# it equal. On Atlas, search can run on separate search nodes.
+#
+# For a different machine, keep both limits equal, and set Postgres shared_buffers to about a
+# quarter of its limit and effective_cache_size to about three quarters.
+services:
+  mongo:
+    cpus: 3
+    mem_limit: 6g
+  postgres:
+    cpus: 3
+    mem_limit: 6g
+    command: ["postgres", "-c", "shared_buffers=1536MB", "-c", "effective_cache_size=4608MB", "-c", "work_mem=16MB",
+              "-c", "maintenance_work_mem=512MB", "-c", "max_connections=200"]

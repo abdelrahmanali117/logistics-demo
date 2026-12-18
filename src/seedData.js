@@ -1,3 +1,5 @@
+import { consigneeAr, placeAr, goodsFor } from './searchData.js';
+
 // Demo seed data for Dubai / Northern Emirates. Coordinates are [lng, lat] (GeoJSON order).
 // All names are fictional except public place/area names.
 
@@ -57,6 +59,7 @@ function rng(seed) {
 
 export function buildShipments(count = 30) {
   const r = rng(42);
+  const g = rng(7); // separate stream so adding fields never changes the existing demo data
   const out = [];
   for (let i = 0; i < count; i++) {
     const cp = collectionPoints[Math.floor(r() * collectionPoints.length)];
@@ -68,14 +71,18 @@ export function buildShipments(count = 30) {
     else if (bucket < 0.7) { weightKg = Math.round(60 + r() * 440); volumeM3 = +(0.3 + r() * 2.2).toFixed(1); }
     else { weightKg = Math.round(600 + r() * 1900); volumeM3 = +(2 + r() * 6).toFixed(1); }
     const requiresCold = cp.code === 'RAK' && r() < 0.8;
+    const consignee = consignees[Math.floor(r() * consignees.length)];
+    const goods = goodsFor[consignee];
     out.push({
       ref: `SHP-${1001 + i}`,
-      consignee: consignees[Math.floor(r() * consignees.length)],
+      consignee,
+      consigneeAr: consigneeAr[consignee],
+      description: goods[Math.floor(g() * goods.length)],
       weightKg,
       volumeM3,
       requires: requiresCold ? ['refrigerated'] : [],
       pickup: { code: cp.code, name: cp.name, location: cp.location },
-      destination: { name: dest.name, location: dest.location },
+      destination: { name: dest.name, nameAr: placeAr[dest.name], location: dest.location },
       status: 'pending',
       createdAt: new Date(Date.now() - Math.floor(r() * 36) * 3600_000)
     });

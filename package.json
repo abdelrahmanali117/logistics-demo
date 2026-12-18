@@ -7,12 +7,15 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env src/server.js",
     "seed": "node --env-file-if-exists=.env src/seed.js",
+    "start:pg": "node --env-file-if-exists=.env src/pg/server.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "express": "^4.21.2",
     "maplibre-gl": "^6.21.0",
-    "mongodb": "^7.10.0"
+    "mongodb": "^7.10.0",
+    "pg": "^8.23.1"
   },
   "engines": {
     "node": ">=22.9"

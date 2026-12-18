@@ -1,15 +1,101 @@
-# Logistics demo stack: OSRM + VROOM + Node app, with MongoDB Atlas as the database
-# Put your Atlas connection string in .env (copy .env.example).
-# OSRM and VROOM only talk to the app inside the Docker network, so they publish no host ports
-# (port 5000 is taken by AirPlay Receiver on macOS).
-# Run ./scripts/prepare-osrm.sh once before `docker compose up` (it downloads & preprocesses the GCC map).
+# Fleet planner, everything local:
+#   MongoDB (Atlas local image, with Atlas Search + Vector Search)  -> app on http://localhost:8080
+#   PostgreSQL + PostGIS + pgvector                                  -> app on http://localhost:8081
+#   OSRM + VROOM for routing, shared by both
+# Start everything with: docker compose up -d --build
+# The first start downloads the GCC road map and builds the routing graph (10 to 25 minutes, once).
+# Until it's ready, the planner uses straight-line estimates and says so.
+# To use a MongoDB Atlas cluster instead of the local one, set MONGODB_URI in .env.
 
 services:
+  mongo:
+    image: mongodb/mongodb-atlas-local:8
+    # The image runs a one-member replica set that records this hostname. A fixed hostname keeps
+    # it valid when the container is recreated (for example when limits change); otherwise MongoDB
+    # can't find itself in its own config and never becomes primary.
+    hostname: mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    healthcheck:
+      # healthy only when it accepts writes, not just when it answers
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.hello().isWritablePrimary ? 0 : 1)"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  postgres:
+    build: ./postgres
+    # Postgres defaults (128 MB shared_buffers) are far below what MongoDB's cache gets by default;
+    # these are common production-style settings so the comparison is fair.
+    command: ["postgres", "-c", "shared_buffers=1GB", "-c", "effective_cache_size=3GB", "-c", "work_mem=16MB",
+              "-c", "maintenance_work_mem=512MB", "-c", "max_connections=200"]
+    shm_size: 1gb
+    environment:
+      - POSTGRES_USER=fleet
+      - POSTGRES_PASSWORD=fleet
+      - POSTGRES_DB=fleet
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fleet -d fleet"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # ---- routing ----
+  # 1) Download the GCC OpenStreetMap extract, once (skipped when the file is already there).
+  osrm-download:
+    image: curlimages/curl:latest
+    user: "0:0"
+    working_dir: /data
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ -s gcc-states-latest.osm.pbf ]; then echo "Map already downloaded."; exit 0; fi
+        echo "Downloading the GCC road map from Geofabrik (about 1 GB)..."
+        curl -fL --retry 5 -o gcc-states-latest.osm.pbf.part https://download.geofabrik.de/asia/gcc-states-latest.osm.pbf
+        mv gcc-states-latest.osm.pbf.part gcc-states-latest.osm.pbf
+    volumes:
+      - ./data/osrm:/data
+
+  # 2) Build the routing graph, once (skipped when it's already built). Needs 6 to 8 GB of memory.
+  osrm-prepare:
+    image: ghcr.io/project-osrm/osrm-backend:latest
+    working_dir: /data
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        if [ -f gcc-states-latest.osrm.mldgr ] && [ -f gcc-states-latest.osrm.cell_metrics ]; then echo "Routing graph already built."; exit 0; fi
+        set -e
+        echo "Building the routing graph (10 to 25 minutes, once)..."
+        osrm-extract -p /opt/car.lua /data/gcc-states-latest.osm.pbf
+        osrm-partition /data/gcc-states-latest.osrm
+        osrm-customize /data/gcc-states-latest.osrm
+        echo "Routing graph ready."
+    volumes:
+      - ./data/osrm:/data
+    depends_on:
+      osrm-download:
+        condition: service_completed_successfully
+
+  # 3) Serve it. OSRM and VROOM only talk to the apps inside the Docker network, so they publish
+  #    no host ports (port 5000 is taken by AirPlay Receiver on macOS).
   osrm:
     image: ghcr.io/project-osrm/osrm-backend:latest
     command: ["osrm-routed", "--algorithm", "mld", "--max-table-size", "1000", "/data/gcc-states-latest.osrm"]
     volumes:
       - ./data/osrm:/data
+    depends_on:
+      osrm-prepare:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   vroom:
@@ -18,21 +104,48 @@ services:
       - VROOM_ROUTER=osrm
     volumes:
       - ./vroom-conf:/conf
-    depends_on:
-      - osrm
     restart: unless-stopped
 
   app:
     build: .
-    env_file:
-      - .env
     environment:
+      - MONGODB_URI=${MONGODB_URI:-mongodb://mongo:27017/?directConnection=true}
+      - DB_NAME=logistics_demo
+      - DB_POOL_SIZE=32
       - OSRM_URL=http://osrm:5000
       - VROOM_URL=http://vroom:3000
       - ROUTING_MODE=auto
       - PORT=8080
     ports:
       - "8080:8080"
+    volumes:
+      - model-cache:/app/.cache
     depends_on:
-      - vroom
+      mongo:
+        condition: service_healthy
     restart: unless-stopped
+
+  app-pg:
+    build: .
+    command: ["node", "src/pg/server.js"]
+    environment:
+      - DATABASE_URL=postgres://fleet:fleet@postgres:5432/fleet
+      - DB_POOL_SIZE=32
+      - OSRM_URL=http://osrm:5000
+      - VROOM_URL=http://vroom:3000
+      - ROUTING_MODE=auto
+      - PORT=8080
+    ports:
+      - "8081:8080"
+    volumes:
+      - model-cache:/app/.cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mongo-data:
+  mongo-config:
+  pg-data:
+  model-cache:

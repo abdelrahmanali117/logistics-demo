@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Benchmark: MongoDB vs PostgreSQL on 1M records, fleet planner</title>
+  <meta name="description" content="Run the same database operations against MongoDB and PostgreSQL on 1M records and compare latency and storage.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/bench.css">
+</head>
+<body class="bench-page">
+  <header class="topbar">
+    <a class="wordmark" href="/">Fleet planner</a>
+    <nav class="topnav" aria-label="Pages">
+      <a href="/">Planner</a>
+      <a href="/bench.html" aria-current="page">Latency benchmark</a>
+    </nav>
+  </header>
+
+  <main class="bench">
+    <section class="bench__controls" aria-labelledby="bench-title">
+      <h1 id="bench-title">MongoDB vs PostgreSQL on 1M records</h1>
+      <p class="lede">The same operations on the same data and machine, with one fixed protocol. Each app times only its own database calls.</p>
+
+      <form id="bench-form" class="bench-form" novalidate>
+        <dl class="protocol" aria-label="How every run works">
+          <div><dt>Data</dt><dd>1,000,000 shipments, 200,000 incidents, 100,000 trips, the same records in both. Loaded automatically.</dd></div>
+          <div><dt>Each test</dt><dd>20 warm-up calls, then 200 timed calls from 8 clients at once. The dispatch transaction runs one at a time.</dd></div>
+          <div><dt>Repeats</dt><dd>3 rounds per test, alternating which database goes first. The median round is reported.</dd></div>
+        </dl>
+
+        <fieldset class="dataset">
+          <legend class="field">Test data</legend>
+          <dl class="dataset__counts" id="dataset-counts"></dl>
+          <div id="load-status" class="load-status" aria-live="polite"></div>
+        </fieldset>
+
+        <fieldset class="tests">
+          <legend class="field">Tests</legend>
+          <ul id="tests-list" class="tests__list"><li class="test-opt"><span>Checking both apps.</span></li></ul>
+        </fieldset>
+
+        <p class="field-error" id="form-error" role="alert" hidden></p>
+        <div class="run">
+          <button type="submit" class="btn btn--primary" id="run" disabled>Run benchmark</button>
+          <p class="run__status" id="run-status" aria-live="polite"></p>
+        </div>
+
+        <details class="endpoints-box">
+          <summary>App addresses</summary>
+          <div class="endpoints">
+            <label class="field" for="url-mongo">MongoDB app <span class="db-status" id="st-mongo">Not checked</span></label>
+            <input id="url-mongo" name="mongo" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+            <label class="field" for="url-pg">PostgreSQL app <span class="db-status" id="st-pg">Not checked</span></label>
+            <input id="url-pg" name="pg" type="url" inputmode="url" autocomplete="off" spellcheck="false">
+          </div>
+        </details>
+      </form>
+    </section>
+
+    <section class="bench__results" aria-labelledby="results-title">
+      <div class="results__head">
+        <h2 id="results-title">Results</h2>
+        <div class="results__tools">
+          <fieldset class="seg" aria-label="Percentile shown in the chart">
+            <legend class="sr-only">Percentile shown in the chart</legend>
+            <input type="radio" name="pct" id="p50" value="p50"><label for="p50">p50</label>
+            <input type="radio" name="pct" id="p95" value="p95" checked><label for="p95">p95</label>
+            <input type="radio" name="pct" id="p99" value="p99"><label for="p99">p99</label>
+          </fieldset>
+          <button type="button" class="btn btn--quiet btn--sm" id="download" disabled>Download results</button>
+        </div>
+      </div>
+
+      <div id="chart-region" class="chart-region"></div>
+      <div id="table-region" class="table-wrap"></div>
+
+      <section class="storage" aria-labelledby="storage-title">
+        <div class="results__head">
+          <h2 id="storage-title">Storage on disk</h2>
+          <button type="button" class="btn btn--quiet btn--sm" id="measure" disabled>Measure again</button>
+        </div>
+        <div id="storage-region"></div>
+      </section>
+
+      <details class="caveats">
+        <summary>What these numbers mean, and what they don't</summary>
+        <ul>
+          <li>Both databases run in Docker on this machine, with no network between app and database. Production adds network round trips, TLS and replication, so absolute numbers will be higher on Azure.</li>
+          <li>The 1M-record data set is a few GB and still fits in memory on most laptops. At 50 GB, results depend on cache size and disks.</li>
+          <li>Each app times only the database call, after a warm-up. Embedding text into vectors is done once beforehand and excluded.</li>
+          <li>Tests run one database at a time, in alternating order, so they never compete for the machine.</li>
+          <li>The dispatch test writes everything a real dispatch writes, inside one transaction, then rolls it back, so the data never changes.</li>
+          <li>Give both containers the same CPU and memory limits before comparing (docker-compose.bench.yml does this).</li>
+          <li>Storage is measured from each database's own statistics. MongoDB's on-disk size settles after its next checkpoint, about a minute after loading.</li>
+        </ul>
+      </details>
+    </section>
+  </main>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="/bench.js"></script>
+</body>
+</html>
